@@ -10,3 +10,13 @@ dist/
 .venv/
 venv/
 *.log
+
+# Secrets & environment files (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
