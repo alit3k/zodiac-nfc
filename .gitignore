@@ -1,0 +1,12 @@
+# Local user data (never commit personal saved cards or logs)
+data/
+
+# Python & PyInstaller build artifacts
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.spec
+.venv/
+venv/
+*.log

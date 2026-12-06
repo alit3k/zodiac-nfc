@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zodiac NFC — Simple Card Reader &amp; Wallet</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">Z</div>
+      <div>
+        <div class="brand-name">Zodiac NFC</div>
+        <div class="brand-tag">Simple Card Reader &amp; Wallet</div>
+      </div>
+    </div>
+
+    <nav class="main-nav">
+      <button class="nav-pill active" data-view="read">
+        <span class="nav-ico">&#x25CE;</span> Read Card
+      </button>
+      <button class="nav-pill" data-view="copy">
+        <span class="nav-ico">&#x2750;</span> Copy Card
+      </button>
+      <button class="nav-pill" data-view="wallet">
+        <span class="nav-ico">&#x2605;</span> My Cards <span class="nav-count" id="walletCount">0</span>
+      </button>
+      <button class="nav-pill" data-view="smarttag">
+        <span class="nav-ico">&#x2728;</span> Smart Tag
+      </button>
+    </nav>
+
+    <div class="top-right">
+      <button class="reader-pill" id="readerPillBtn" title="Reader connection &amp; check">
+        <span class="dot" id="readerDot"></span>
+        <span id="readerStatusText">Checking reader...</span>
+      </button>
+      <button class="icon-btn" id="themeToggleBtn" title="Switch Light / Dark theme">&#x2600;</button>
+    </div>
+  </header>
+
+  <!-- Reader Settings Popover -->
+  <div class="popover hidden" id="readerPopover">
+    <div class="pop-title">Zodiac Reader Connection</div>
+    <div class="pop-sub" id="popDetail">Auto-connected via USB</div>
+    <label class="field">
+      <span>USB Port</span>
+      <select id="portSelect"></select>
+    </label>
+    <div class="pop-actions">
+      <button class="btn btn-primary btn-sm" id="reconnectBtn">Connect</button>
+      <button class="btn btn-secondary btn-sm" id="healthCheckBtn">Test Reader</button>
+    </div>
+    <div class="pop-divider"></div>
+    <div class="pop-sub" id="popDriverStatus">Built-in offline USB driver included (PL2303HXA v3.3.11.152)</div>
+    <button class="btn btn-secondary btn-sm" id="installDriverBtn">&#x2B07; Install / Fix USB Driver</button>
+    <div class="pop-health hidden" id="popHealthOut"></div>
+  </div>
+
+  <!-- Main Centered Content -->
+  <main class="container">
+    <!-- Auto-shown only on a PC where the PL2303HXA driver is missing or blocked -->
+    <div class="driver-banner hidden" id="driverBanner">
+      <div>
+        <div class="db-title">USB Reader Driver Needed</div>
+        <div class="db-msg" id="driverBannerMsg">Click below to install the built-in offline driver for your Zodiac reader.</div>
+      </div>
+      <button class="btn btn-primary btn-sm" id="bannerInstallDriverBtn">Install USB Driver (1-Click)</button>
+    </div>
+    <!-- ==================== VIEW 1: READ CARD ==================== -->
+    <section class="view active" id="view-read">
+      <!-- Idle / Scanning State -->
+      <div class="hero-card" id="readIdleCard">
+        <div class="tap-circle" id="readTapCircle">
+          <div class="tap-ring r1"></div>
+          <div class="tap-ring r2"></div>
+          <div class="tap-center">NFC</div>
+        </div>
+        <h1 id="readHeadline">Ready to Read a Card</h1>
+        <p class="subtitle" id="readSub">
+          Hold any keycard, fob, transit card, or smart NFC tag flat against your Zodiac reader, then press the button below.
+        </p>
+
+        <div class="progress-area hidden" id="readProgressArea">
+          <div class="progress-track"><div class="progress-bar" id="readProgressBar"></div></div>
+          <div class="progress-label" id="readProgressLabel">Listening for card...</div>
+        </div>
+
+        <button class="btn btn-primary btn-lg" id="readCardBtn">Read Card</button>
+        <div class="hint-row">
+          <span>Supports Keycards (MIFARE)</span>
+          <span>&middot;</span>
+          <span>Smart Tags (NTAG)</span>
+          <span>&middot;</span>
+          <span>Transit Cards (FeliCa)</span>
+          <span>&middot;</span>
+          <span>Secure Cards (DESFire)</span>
+        </div>
+      </div>
+
+      <!-- Result State -->
+      <div class="result-layout hidden" id="readResultView">
+        <div class="visual-card theme-blue" id="readVisualCard">
+          <div class="vc-top">
+            <span class="vc-badge" id="rvCategory">Access Key</span>
+            <span class="vc-chip"></span>
+          </div>
+          <div class="vc-title" id="rvTitle">MIFARE Classic 1K</div>
+          <div class="vc-uid" id="rvUid">AA:BB:CC:DD</div>
+          <div class="vc-foot">
+            <span id="rvProto">ISO 14443-A</span>
+            <span id="rvSavedTag" class="hidden">Saved in Wallet</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2>Card Details</h2>
+            <button class="btn btn-ghost btn-sm" id="readAgainBtn">Read Another Card</button>
+          </div>
+          <p class="summary-text" id="rvSummary"></p>
+          <div class="highlight-grid" id="rvHighlights"></div>
+
+          <div class="big-actions">
+            <button class="btn btn-primary" id="rvSaveBtn">&#x2605; Save to My Cards</button>
+            <button class="btn btn-emerald" id="rvCopyBtn">&#x2750; Copy to Blank Card</button>
+            <button class="btn btn-secondary" id="rvExportNfcBtn">&#x21E9; Export Flipper .nfc</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: COPY CARD WIZARD ==================== -->
+    <section class="view" id="view-copy">
+      <div class="view-head">
+        <h1>Copy a Card in 3 Easy Steps</h1>
+        <p>Follow the steps below to back up or copy your card onto a compatible blank card.</p>
+      </div>
+
+      <!-- Step Indicator -->
+      <div class="stepper">
+        <div class="step active" id="stepInd1"><span class="step-num">1</span> Pick Original</div>
+        <div class="step-line"></div>
+        <div class="step" id="stepInd2"><span class="step-num">2</span> Tap Blank Card</div>
+        <div class="step-line"></div>
+        <div class="step" id="stepInd3"><span class="step-num">3</span> Copy &amp; Done</div>
+      </div>
+
+      <!-- Step 1: Choose Source -->
+      <div class="panel" id="copyStep1">
+        <h2>Step 1 — Choose the card you want to copy</h2>
+        <div class="choice-grid">
+          <button class="choice-tile" id="copyReadOriginalBtn">
+            <div class="tile-ico">&#x25CE;</div>
+            <div class="tile-title">Tap Original Card Now</div>
+            <div class="tile-desc">Read the card directly from your Zodiac reader</div>
+          </button>
+          <label class="choice-tile">
+            <div class="tile-ico">&#x21E7;</div>
+            <div class="tile-title">Import Flipper .nfc / .mfd</div>
+            <div class="tile-desc">Load a saved card file from your computer</div>
+            <input type="file" id="copyImportFile" accept=".nfc,.mfd,.bin" hidden />
+          </label>
+        </div>
+
+        <div class="sub-label">Or pick one of your saved cards:</div>
+        <div class="mini-wallet" id="copySavedList">
+          <div class="empty-msg">No copyable saved cards yet. Tap an original card above or save one from Read Card.</div>
+        </div>
+      </div>
+
+      <!-- Step 2: Tap Target Blank -->
+      <div class="panel hidden" id="copyStep2">
+        <div class="panel-head">
+          <h2>Step 2 — Place your blank card on the reader</h2>
+          <button class="btn btn-ghost btn-sm" id="copyBack1Btn">&larr; Change Original</button>
+        </div>
+
+        <div class="source-banner" id="copySourceBanner"></div>
+
+        <div class="target-box">
+          <div class="target-status" id="targetCheckBox">
+            <div class="target-headline">Remove the original card and place your blank card flat on the reader.</div>
+            <div class="target-detail">Click "Check Blank Card" so we can make sure it's compatible before writing.</div>
+          </div>
+          <button class="btn btn-primary" id="checkBlankBtn">Check Blank Card</button>
+        </div>
+
+        <div class="copy-options hidden" id="copyOptionsBox">
+          <label class="check-row" id="optCopyKeysRow">
+            <input type="checkbox" id="optCopyKeys" checked />
+            <span><b>Copy security keys</b> — keeps card permissions matching the original</span>
+          </label>
+          <label class="check-row" id="optCopyUidRow">
+            <input type="checkbox" id="optCopyUid" />
+            <span><b>Also copy Card ID (UID)</b> — requires a Magic UID-writable blank card (Gen1A or Gen2/CUID)</span>
+          </label>
+          <div class="big-actions" style="margin-top:14px">
+            <button class="btn btn-emerald btn-lg" id="startCopyBtn">Start Copy Now</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Progress & Celebration -->
+      <div class="panel hidden" id="copyStep3">
+        <div class="copy-done-box" id="copyDoneBox">
+          <div class="done-icon" id="copyDoneIcon">&#x2713;</div>
+          <h2 id="copyDoneTitle">Copying Card...</h2>
+          <p class="subtitle" id="copyDoneMsg">Keep the blank card steady on the reader.</p>
+          <div class="progress-area" id="copyProgressArea">
+            <div class="progress-track"><div class="progress-bar" id="copyProgressBar"></div></div>
+            <div class="progress-label" id="copyProgressLabel">Starting...</div>
+          </div>
+          <div class="big-actions hidden" id="copyDoneActions" style="justify-content:center">
+            <button class="btn btn-primary" id="copyAnotherBlankBtn">Copy Another Blank</button>
+            <button class="btn btn-secondary" id="copyFinishBtn">Back to Start</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: MY CARDS WALLET ==================== -->
+    <section class="view" id="view-wallet">
+      <div class="view-head-row">
+        <div>
+          <h1>My Cards</h1>
+          <p>Your saved keys, tags &amp; backups — compatible with Flipper Zero <code>.nfc</code> files.</p>
+        </div>
+        <div class="head-controls">
+          <input type="text" class="search-input" id="walletSearch" placeholder="Search cards..." />
+          <label class="btn btn-primary">
+            &#x21E7; Import .nfc / .mfd
+            <input type="file" id="walletImportFile" accept=".nfc,.mfd,.bin" hidden />
+          </label>
+        </div>
+      </div>
+
+      <div class="wallet-grid" id="walletGrid">
+        <div class="empty-wallet">
+          <div class="empty-ico">&#x2605;</div>
+          <h3>Your Wallet is Empty</h3>
+          <p>Read a card or import a Flipper Zero <code>.nfc</code> file to see your cards here.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: SMART TAG MAKER ==================== -->
+    <section class="view" id="view-smarttag">
+      <div class="view-head">
+        <h1>Make a Smart NFC Tag</h1>
+        <p>Program a blank NTAG sticker or card so anyone can tap their iPhone or Android to connect instantly.</p>
+      </div>
+
+      <div class="tag-tiles" id="tagTypeTiles">
+        <button class="tag-tile active" data-kind="wifi">
+          <div class="tile-ico">&#x1F4F6;</div>
+          <div class="tile-title">Share Wi-Fi</div>
+          <div class="tile-desc">Tap phone to join Wi-Fi</div>
+        </button>
+        <button class="tag-tile" data-kind="uri">
+          <div class="tile-ico">&#x1F310;</div>
+          <div class="tile-title">Website / Link</div>
+          <div class="tile-desc">Open any URL or social page</div>
+        </button>
+        <button class="tag-tile" data-kind="vcard">
+          <div class="tile-ico">&#x1F464;</div>
+          <div class="tile-title">Business Card</div>
+          <div class="tile-desc">Save your contact info</div>
+        </button>
+        <button class="tag-tile" data-kind="text">
+          <div class="tile-ico">&#x1F4DD;</div>
+          <div class="tile-title">Quick Note</div>
+          <div class="tile-desc">Display a text message</div>
+        </button>
+      </div>
+
+      <div class="tag-builder-grid">
+        <div class="panel">
+          <div class="tag-form" id="tf-wifi">
+            <h2>Wi-Fi Network Details</h2>
+            <label class="field"><span>Network Name (SSID)</span><input type="text" id="stWifiSsid" placeholder="e.g. Guest_WiFi" /></label>
+            <label class="field"><span>Password</span><input type="text" id="stWifiPass" placeholder="Wi-Fi password" /></label>
+            <label class="field"><span>Security</span>
+              <select id="stWifiAuth">
+                <option value="WPA2" selected>WPA2 / WPA3 (Most common)</option>
+                <option value="WPA">WPA</option>
+                <option value="OPEN">Open (No password)</option>
+              </select>
+            </label>
+          </div>
+
+          <div class="tag-form hidden" id="tf-uri">
+            <h2>Website or Social Link</h2>
+            <label class="field"><span>Link URL</span><input type="text" id="stUri" placeholder="https://instagram.com/yourname" /></label>
+          </div>
+
+          <div class="tag-form hidden" id="tf-vcard">
+            <h2>Digital Business Card</h2>
+            <label class="field"><span>Full Name</span><input type="text" id="stVcName" placeholder="Alex Rivera" /></label>
+            <label class="field"><span>Company / Role</span><input type="text" id="stVcOrg" placeholder="Zodiac Studio" /></label>
+            <label class="field"><span>Phone Number</span><input type="text" id="stVcPhone" placeholder="+1 555 0199" /></label>
+            <label class="field"><span>Email Address</span><input type="text" id="stVcEmail" placeholder="alex@example.com" /></label>
+          </div>
+
+          <div class="tag-form hidden" id="tf-text">
+            <h2>Quick Text Message</h2>
+            <label class="field"><span>Message</span><textarea id="stText" rows="4" placeholder="Write any short message..."></textarea></label>
+          </div>
+
+          <div class="progress-area hidden" id="tagProgressArea" style="margin-top:12px">
+            <div class="progress-track"><div class="progress-bar" id="tagProgressBar"></div></div>
+            <div class="progress-label" id="tagProgressLabel">Tap blank NFC tag...</div>
+          </div>
+
+          <div class="big-actions" style="margin-top:16px">
+            <button class="btn btn-primary btn-lg" id="writeSmartTagBtn">Tap Blank Tag &amp; Write</button>
+          </div>
+        </div>
+
+        <!-- Live Phone Preview -->
+        <div class="phone-preview-wrap">
+          <div class="phone-frame">
+            <div class="phone-notch"></div>
+            <div class="phone-time">9:41</div>
+            <div class="phone-notif">
+              <div class="pn-icon">NFC</div>
+              <div>
+                <div class="pn-title" id="previewTitle">Wi-Fi NFC Tag</div>
+                <div class="pn-body" id="previewBody">Tap to join "Guest_WiFi"</div>
+              </div>
+            </div>
+            <div class="phone-caption">Live preview of what appears when tapped with a smartphone</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Save / Edit Card Modal -->
+  <div class="modal-backdrop hidden" id="saveModal">
+    <div class="modal">
+      <div class="panel-head">
+        <h2 id="saveModalTitle">Save to My Cards</h2>
+        <button class="icon-btn" id="closeSaveModal">&times;</button>
+      </div>
+      <label class="field"><span>Card Name</span><input type="text" id="smLabel" placeholder="e.g. Front Door Keyfob" /></label>
+      <label class="field"><span>Category</span>
+        <select id="smCategory">
+          <option>Home Key</option>
+          <option>Office Key</option>
+          <option>Access Key</option>
+          <option>Transit Card</option>
+          <option>Smart Tag</option>
+          <option>Hotel Key</option>
+          <option>Other Card</option>
+        </select>
+      </label>
+      <div class="field">
+        <span>Card Color</span>
+        <div class="color-swatches" id="smColors">
+          <button type="button" class="swatch theme-blue active" data-color="blue"></button>
+          <button type="button" class="swatch theme-emerald" data-color="emerald"></button>
+          <button type="button" class="swatch theme-purple" data-color="purple"></button>
+          <button type="button" class="swatch theme-amber" data-color="amber"></button>
+          <button type="button" class="swatch theme-coral" data-color="coral"></button>
+          <button type="button" class="swatch theme-slate" data-color="slate"></button>
+        </div>
+      </div>
+      <label class="field"><span>Notes (optional)</span><textarea id="smNotes" rows="2" placeholder="Any reminder about this card..."></textarea></label>
+      <div class="big-actions" style="justify-content:flex-end">
+        <button class="btn btn-ghost" id="cancelSaveModal">Cancel</button>
+        <button class="btn btn-primary" id="confirmSaveBtn">Save Card</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wallet Card Detail Modal -->
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="modal modal-wide">
+      <div class="panel-head">
+        <h2 id="dmHeading">Card Details</h2>
+        <button class="icon-btn" id="closeDetailModal">&times;</button>
+      </div>
+      <div class="visual-card theme-blue" id="dmVisualCard">
+        <div class="vc-top"><span class="vc-badge" id="dmCategory">Access Key</span><span class="vc-chip"></span></div>
+        <div class="vc-title" id="dmLabel">My Card</div>
+        <div class="vc-uid" id="dmUid">AA:BB:CC:DD</div>
+        <div class="vc-foot"><span id="dmType">MIFARE Classic 1K</span><span id="dmDate">Saved today</span></div>
+      </div>
+      <p class="summary-text" id="dmSummary"></p>
+      <p class="small-muted hidden" id="dmNotes"></p>
+      <div class="big-actions">
+        <button class="btn btn-emerald" id="dmCopyBtn">&#x2750; Copy to Blank Card</button>
+        <button class="btn btn-secondary" id="dmExportNfcBtn">&#x21E9; Flipper .nfc</button>
+        <button class="btn btn-secondary hidden" id="dmExportMfdBtn">&#x21E9; .mfd</button>
+        <button class="btn btn-ghost" id="dmEditBtn">Rename</button>
+        <button class="btn btn-danger" id="dmDeleteBtn">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toasts"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
